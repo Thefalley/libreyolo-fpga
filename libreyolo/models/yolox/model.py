@@ -44,6 +44,8 @@ class LibreYOLOX(BaseModel):
 
     @classmethod
     def can_load(cls, weights_dict: dict) -> bool:
+        if any(k.startswith("_libre_yolo_fpga") for k in weights_dict):
+            return False
         return any("backbone.backbone" in k or "head.stems" in k for k in weights_dict)
 
     @classmethod

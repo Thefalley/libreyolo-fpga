@@ -20,6 +20,8 @@ from ..utils.download import download_weights
 # =============================================================================
 
 # Always-available models (importing triggers __init_subclass__ registration)
+# LibreYOLOFPGA is registered before YOLOX so checkpoints with the FPGA marker match first.
+from .libre_yolo_fpga.model import LibreYOLOFPGA  # noqa: E402
 from .yolox.model import LibreYOLOX  # noqa: E402
 from .yolo9.model import LibreYOLO9  # noqa: E402
 
@@ -91,7 +93,7 @@ def LibreYOLO(
         device: Device for inference ("auto", "cuda", "cpu", "mps").
 
     Returns:
-        Model instance (LibreYOLOX, LibreYOLO9, LibreYOLORFDETR, or inference backend).
+        Model instance (LibreYOLOFPGA, LibreYOLOX, LibreYOLO9, LibreYOLORFDETR, or inference backend).
     """
     import torch
 
@@ -184,17 +186,25 @@ def LibreYOLO(
         except ModuleNotFoundError:
             raise
 
-    # Find the right model class
+    # Find the right model class (prefer explicit trainer metadata when present)
     matched_cls = None
-    for cls in BaseModel._registry:
-        if cls.can_load(weights_dict):
-            matched_cls = cls
-            break
+    if isinstance(state_dict, dict) and state_dict.get("model_family"):
+        fam = state_dict["model_family"]
+        for cls in BaseModel._registry:
+            if getattr(cls, "FAMILY", None) == fam:
+                matched_cls = cls
+                break
+
+    if matched_cls is None:
+        for cls in BaseModel._registry:
+            if cls.can_load(weights_dict):
+                matched_cls = cls
+                break
 
     if matched_cls is None:
         raise ValueError(
             "Could not detect model architecture from state dict keys.\n"
-            "Supported architectures: YOLOX, YOLOv9, RF-DETR."
+            "Supported architectures: Libre YOLO FPGA, YOLOX, YOLOv9, RF-DETR."
         )
 
     # Auto-detect size
@@ -258,6 +268,7 @@ def LibreYOLO(
 
 __all__ = [
     "LibreYOLO",
+    "LibreYOLOFPGA",
     "LibreYOLOX",
     "LibreYOLO9",
 ]

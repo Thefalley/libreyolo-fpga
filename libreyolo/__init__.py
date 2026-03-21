@@ -4,7 +4,7 @@ from importlib.metadata import version, PackageNotFoundError
 from pathlib import Path as _Path
 
 # Core API — always available
-from .models import LibreYOLO, LibreYOLOX, LibreYOLO9
+from .models import LibreYOLO, LibreYOLOFPGA, LibreYOLOX, LibreYOLO9
 from .utils.results import Results, Boxes
 
 SAMPLE_IMAGE = str(_Path(__file__).parent / "assets" / "parkour.jpg")
@@ -48,6 +48,7 @@ def __getattr__(name):
 __all__ = [
     # Main API
     "LibreYOLO",
+    "LibreYOLOFPGA",
     "LibreYOLO9",
     "LibreYOLOX",
     "LibreYOLORFDETR",
