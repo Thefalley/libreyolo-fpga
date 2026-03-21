@@ -68,12 +68,10 @@ def qat(
     try:
         torch.backends.quantized.engine = backend
 
-        # Resolve device
+        # Resolve device — MPS does not support FakeQuantize ops
         if device == "auto":
             if torch.cuda.is_available():
                 dev = torch.device("cuda")
-            elif torch.backends.mps.is_available():
-                dev = torch.device("mps")
             else:
                 dev = torch.device("cpu")
         else:
@@ -107,7 +105,7 @@ def qat(
 
         preproc = TrainTransform(max_labels=50, flip_prob=0.5, hsv_prob=1.0)
         dataset = YOLODataset(
-            data_dir=train_path, img_size=input_size, preproc=preproc, cache=False
+            data_dir=train_path, img_size=(input_size, input_size), preproc=preproc
         )
         train_loader = create_dataloader(
             dataset, batch_size=batch, num_workers=workers, shuffle=True
@@ -142,7 +140,7 @@ def qat(
                 outputs = head(fpn_outs, labels=targets, imgs=imgs)
 
                 if isinstance(outputs, dict):
-                    loss = outputs.get("total_loss", sum(outputs.values()))
+                    loss = outputs["total_loss"]
                 else:
                     loss = outputs
 

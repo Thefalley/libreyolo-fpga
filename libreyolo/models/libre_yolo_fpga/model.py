@@ -148,7 +148,7 @@ class LibreYOLOFPGA(BaseModel):
         *,
         epochs: int = 100,
         batch: int = 16,
-        imgsz: int = 640,
+        imgsz: int = 416,
         lr0: float = 0.01,
         optimizer: str = "SGD",
         device: str = "",
