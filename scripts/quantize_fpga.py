@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Quantize a trained LibreYOLO FPGA model (PTQ, then optional QAT).
 
+Quantizes the backbone+neck to INT8 while keeping the detection head in
+float (sigmoid/exp run on ARM CPU during FPGA deployment).
+
 Usage:
     # PTQ only
     python scripts/quantize_fpga.py --weights runs/train-fpga/exp/best.pt --data coco.yaml
@@ -8,13 +11,20 @@ Usage:
     # PTQ + QAT
     python scripts/quantize_fpga.py --weights runs/train-fpga/exp/best.pt --data coco.yaml --qat
 
-    # PTQ + QAT + validate
-    python scripts/quantize_fpga.py --weights best.pt --data coco.yaml --qat --val
+    # PTQ + validate
+    python scripts/quantize_fpga.py --weights best.pt --data coco.yaml --val
 """
 
 import argparse
+from pathlib import Path
 
 import torch
+
+
+def _make_output_path(weights_path: str, suffix: str) -> str:
+    """Generate output path by inserting suffix before extension."""
+    p = Path(weights_path)
+    return str(p.with_stem(p.stem + suffix))
 
 
 def main():
@@ -49,22 +59,24 @@ def main():
         print(f"Float mAP50={f['metrics/mAP50']:.4f}  mAP50-95={f['metrics/mAP50-95']:.4f}")
 
     # PTQ
-    output = args.output or args.weights.replace(".pt", "_int8.pt")
+    ptq_output = args.output or _make_output_path(args.weights, "_int8")
     print(f"\n=== PTQ ({args.num_calibration} calibration images) ===")
     from libreyolo.quantization import ptq
 
-    quantized = ptq(
+    ptq(
         model.model,
         calibration_data=args.data,
         num_calibration=args.num_calibration,
         backend=args.backend,
-        output_path=output,
+        output_path=ptq_output,
     )
-    print(f"Saved PTQ model: {output}")
+    print(f"Saved PTQ model: {ptq_output}")
 
     # Validate PTQ
     if args.val:
-        model.model = quantized
+        # Reload the saved quantized model
+        ptq_model = torch.load(ptq_output, map_location="cpu", weights_only=False)
+        model.model = ptq_model
         model.device = torch.device("cpu")
         print("\n=== PTQ validation ===")
         q = model.val(data=args.data, batch=16, device="cpu")
@@ -78,8 +90,8 @@ def main():
 
         from libreyolo.quantization import qat
 
-        qat_output = output.replace("_int8.pt", "_qat_int8.pt")
-        quantized_qat = qat(
+        qat_output = _make_output_path(args.weights, "_qat_int8")
+        qat(
             model_qat.model,
             data=args.data,
             epochs=args.qat_epochs,
@@ -92,7 +104,8 @@ def main():
         print(f"Saved QAT model: {qat_output}")
 
         if args.val:
-            model_qat.model = quantized_qat
+            qat_model = torch.load(qat_output, map_location="cpu", weights_only=False)
+            model_qat.model = qat_model
             model_qat.device = torch.device("cpu")
             print("\n=== QAT validation ===")
             q2 = model_qat.val(data=args.data, batch=16, device="cpu")
