@@ -1,4 +1,4 @@
-"""Libre YOLO FPGA — fourth model family (YOLOX Nano, ReLU + LeakyReLU)."""
+"""Libre YOLO FPGA — FPGA-friendly model family (YOLOX topology, ReLU + LeakyReLU)."""
 
 from __future__ import annotations
 
@@ -17,15 +17,15 @@ from ..yolox.utils import preprocess_image as _yolox_preprocess, postprocess
 
 
 class LibreYOLOFPGA(BaseModel):
-    """Libre YOLO FPGA: YOLOX Nano topology with ReLU (backbone) and LeakyReLU (head).
+    """Libre YOLO FPGA: YOLOX topology with ReLU (backbone) and LeakyReLU (head).
 
-    Intended for FPGA deployment and future architecture tweaks. Checkpoints are
-    tagged ``model_family='yolox_fpga'`` and include a state-dict marker so they
-    are not confused with standard YOLOX weights.
+    FPGA-friendly architecture using only DPU-compatible operations.
+    Checkpoints are tagged ``model_family='yolox_fpga'`` and include a
+    state-dict marker so they are not confused with standard YOLOX weights.
 
     Args:
         model_path: Weights path, state dict, or None for a fresh model.
-        size: Only ``n`` (Nano) is supported.
+        size: Model size — only ``n`` (Nano) for now.
         nb_classes: Number of classes (default 80).
         device: Device for inference.
     """

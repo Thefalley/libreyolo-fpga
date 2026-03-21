@@ -1,4 +1,4 @@
-"""Libre YOLO FPGA — YOLOX Nano topology with ReLU (backbone) + LeakyReLU (head)."""
+"""Libre YOLO FPGA — YOLOX topology with FPGA-friendly activations (ReLU + LeakyReLU)."""
 
 from __future__ import annotations
 
@@ -16,9 +16,12 @@ _FPGA_STATE_KEY = "_libre_yolo_fpga_v1"
 
 class LibreYOLOFPGAModel(nn.Module):
     """
-    YOLOX Nano (depth/width/depthwise) with ReLU in the PAFPN backbone and
-    LeakyReLU in the YOLOX head. Same tensor layout / state-dict layout as
-    YOLOX except for activation modules; includes a buffer key for family detection.
+    YOLOX with ReLU in the PAFPN backbone and LeakyReLU in the YOLOX head.
+    Same tensor layout / state-dict layout as YOLOX except for activation
+    modules; includes a buffer key for family detection.
+
+    All ops are FPGA/DPU-friendly: Conv+BN+ReLU, depthwise conv, MaxPool,
+    Upsample(nearest), cat, element-wise add.
     """
 
     CONFIGS = {
