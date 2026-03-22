@@ -32,7 +32,7 @@ class LibreYOLOFPGA(BaseModel):
 
     FAMILY = "yolox_fpga"
     FILENAME_PREFIX = "LibreYOLOFPGA"
-    INPUT_SIZES = {"n": 416}
+    INPUT_SIZES = {"n": 416, "s_leaky": 640}
     val_preprocessor_class = YOLOXValPreprocessor
 
     @classmethod
@@ -49,6 +49,8 @@ class LibreYOLOFPGA(BaseModel):
         ch = weights_dict[key].shape[0]
         if ch == 16:
             return "n"
+        if ch == 32:
+            return "s_leaky"
         return None
 
     @classmethod

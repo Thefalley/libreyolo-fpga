@@ -98,7 +98,7 @@ class BaseBackend(ABC):
         Returns:
             Tuple of (input_tensor, original_img, original_size, ratio).
         """
-        if self.model_family == "yolox":
+        if self.model_family in ("yolox", "yolox_fpga"):
             return yolox_preprocess_image(
                 image, input_size=effective_imgsz, color_format=color_format
             )
@@ -145,6 +145,10 @@ class BaseBackend(ABC):
             return self._parse_yolox(
                 all_outputs, effective_imgsz, orig_w, orig_h, conf, ratio
             )
+        elif self.model_family == "yolox_fpga":
+            return self._parse_yolox_fpga(
+                all_outputs, effective_imgsz, orig_w, orig_h, conf, ratio
+            )
         elif self.model_family == "rfdetr":
             return self._parse_rfdetr(all_outputs, orig_w, orig_h, conf)
         else:
@@ -182,6 +186,41 @@ class BaseBackend(ABC):
         boxes[:, [1, 3]] = np.clip(boxes[:, [1, 3]], 0, orig_h)
 
         return boxes, max_scores, class_ids
+
+    @staticmethod
+    def _yolox_decode_grids(imgsz: int, strides=(8, 16, 32)):
+        """Generate concatenated (N, 2) grid centers and (N, 1) strides for YOLOX decoding."""
+        grids, stride_list = [], []
+        for s in strides:
+            h = w = imgsz // s
+            gy, gx = np.meshgrid(np.arange(h), np.arange(w), indexing="ij")
+            grid = np.stack([gx, gy], axis=-1).reshape(-1, 2).astype(np.float32)
+            grids.append(grid)
+            stride_list.append(np.full((len(grid), 1), s, dtype=np.float32))
+        return np.concatenate(grids, axis=0), np.concatenate(stride_list, axis=0)
+
+    def _parse_yolox_fpga(
+        self, all_outputs, effective_imgsz, orig_w, orig_h, conf, ratio=1.0
+    ):
+        """Parse Hailo-exported YOLOX FPGA output.
+
+        Hailo ONNX outputs raw (pre-decoded) offsets — obj/cls are sigmoid'd
+        but bbox coordinates still need grid + stride decoding:
+            cx = (cx_raw + grid_x) * stride
+            cy = (cy_raw + grid_y) * stride
+            w  = exp(w_raw)        * stride
+            h  = exp(h_raw)        * stride
+        """
+        outputs = all_outputs[0][0].copy()  # (N, 5+nc)
+
+        grids, strides = self._yolox_decode_grids(effective_imgsz)
+        outputs[:, :2] = (outputs[:, :2] + grids) * strides   # cx, cy → pixel space
+        outputs[:, 2:4] = np.exp(outputs[:, 2:4]) * strides   # w, h   → pixel space
+
+        # Delegate to standard YOLOX parser with already-decoded outputs
+        return self._parse_yolox(
+            [outputs[np.newaxis]], effective_imgsz, orig_w, orig_h, conf, ratio
+        )
 
     def _parse_yolo9(self, all_outputs, effective_imgsz, orig_w, orig_h, conf):
         """Parse YOLO9 output: (B, 4+nc, N) — xyxy + class_scores."""

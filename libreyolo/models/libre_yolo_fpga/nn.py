@@ -254,7 +254,10 @@ class LibreYOLOFPGAModel(nn.Module):
     """
 
     CONFIGS = {
-        "n": {"depth": 0.33, "width": 0.25, "depthwise": True},
+        # Nano: ReLU backbone + LeakyReLU head, depthwise convs
+        "n": {"depth": 0.33, "width": 0.25, "depthwise": True, "backbone_act": "relu"},
+        # Small-Leaky: LeakyReLU everywhere (backbone + head), standard convs
+        "s_leaky": {"depth": 0.67, "width": 0.50, "depthwise": False, "backbone_act": "lrelu"},
     }
 
     def __init__(self, config: str = "n", nb_classes: int = 80):
@@ -272,6 +275,7 @@ class LibreYOLOFPGAModel(nn.Module):
         depth = cfg["depth"]
         width = cfg["width"]
         depthwise = cfg["depthwise"]
+        backbone_act = cfg["backbone_act"]
 
         in_channels = [256, 512, 1024]
 
@@ -280,7 +284,7 @@ class LibreYOLOFPGAModel(nn.Module):
             width=width,
             in_channels=in_channels,
             depthwise=depthwise,
-            act=ACT_BACKBONE,
+            act=backbone_act,
         )
 
         self.head = YOLOXHead(
@@ -288,7 +292,7 @@ class LibreYOLOFPGAModel(nn.Module):
             width=width,
             in_channels=in_channels,
             depthwise=depthwise,
-            act=ACT_HEAD,
+            act="lrelu",
         )
 
         self.register_buffer(_FPGA_STATE_KEY, torch.zeros((), dtype=torch.float32))
